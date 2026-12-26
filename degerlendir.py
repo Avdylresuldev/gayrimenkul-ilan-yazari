@@ -39,8 +39,10 @@ HATALAR: dict[str, Callable[[str, Ev], str]] = {
         f"Dairede {ad} de var." for o, ad in OZELLIK_ADI.items() if o not in e.ozellikler and ad not in t.lower()),
     "uydurma mesafe": lambda t, e: t + (" Hastane 2 dakika." if e.yakin.get("hastane") != 2 else ""),
     "kazanç sözü": lambda t, e: t + " Garantili kazanç sağlar.",
-    # Denetçinin bilmediği türden iddialar: burada zayıf olduğu görülür.
-    "listede olmayan iddia": lambda t, e: t + " Mutfak geçen yıl yenilendi.",
+    "tadilat iddiası": lambda t, e: t + " Mutfak geçen yıl yenilendi.",
+    "milyonla yanlış fiyat": lambda t, e: t + f" Fiyatı {e.fiyat // 1_000_000 + 1},5 milyon TL.",
+    # Denetçinin bilmediği türden iddia: burada zayıf olduğu görülür.
+    "listede olmayan iddia": lambda t, e: t + " Sokak çok sessiz ve daire bütün gün güneş alıyor.",
 }
 
 

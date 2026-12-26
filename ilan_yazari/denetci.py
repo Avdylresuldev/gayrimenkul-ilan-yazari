@@ -8,16 +8,27 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
-OZELLIKLER = {
-    "asansor": r"asansör", "otopark": r"otopark|garaj", "balkon": r"balkon|teras", "havuz": r"havuz",
-    "guvenlik": r"güvenlik", "esyali": r"\beşyalı|\beşya\w* (?:da |de )?(?:var|dahil)",
-    "deniz_manzarasi": r"deniz(e)? (manzara|gör|nazır)",
-    "ebeveyn_banyosu": r"ebeveyn banyo", "yerden_isitma": r"yerden ısıtma",
+# kısa ad: (ilanda yazılışı, metinde aranan desen)
+OZELLIK = {
+    "asansor": ("asansör", r"asansör"), "otopark": ("otopark", r"otopark|garaj"),
+    "balkon": ("balkon", r"balkon|teras"), "bahce": ("bahçe", r"bahçe"), "havuz": ("havuz", r"havuz"),
+    "guvenlik": ("güvenlik", r"güvenlik"), "kamera": ("kamera sistemi", r"kamera"),
+    "esyali": ("eşya", r"\beşyalı|\beşya\w* (?:da |de )?(?:var|dahil)"),
+    "deniz_manzarasi": ("deniz manzarası", r"deniz(e)? (manzara|gör|nazır)"),
+    "ebeveyn_banyosu": ("ebeveyn banyosu", r"ebeveyn banyo"), "giyinme_odasi": ("giyinme odası", r"giyinme oda"),
+    "yerden_isitma": ("yerden ısıtma", r"yerden ısıtma"), "kombi": ("kombi", r"kombi"),
+    "merkezi_isitma": ("merkezi ısıtma", r"merkezi (?:ısıtma|sistem)"), "klima": ("klima", r"klima"),
+    "somine": ("şömine", r"şömine"), "ankastre": ("ankastre mutfak", r"ankastre"), "kiler": ("kiler", r"\bkiler"),
+    "spor_salonu": ("spor salonu", r"spor salon|fitness"), "sauna": ("sauna", r"sauna|hamam"),
+    "cocuk_parki": ("çocuk parkı", r"çocuk (?:parkı|oyun)"), "jenerator": ("jeneratör", r"jeneratör"),
+    "tadilatli": ("yakın zamanda tadilat", r"tadilat|yenilen(?:di|miş|en)|restore"),
 }
-OZELLIK_ADI = {"asansor": "asansör", "otopark": "otopark", "balkon": "balkon", "havuz": "havuz",
-               "guvenlik": "güvenlik", "esyali": "eşya", "deniz_manzarasi": "deniz manzarası",
-               "ebeveyn_banyosu": "ebeveyn banyosu", "yerden_isitma": "yerden ısıtma"}
+OZELLIKLER = {k: desen for k, (_, desen) in OZELLIK.items()}
+OZELLIK_ADI = {k: ad for k, (ad, _) in OZELLIK.items()}
+YERLER = ("metrobüs", "metro", "marmaray", "tramvay", "otobüs", "okul", "üniversite", "sahil", "hastane", "market",
+          "avm", "park", "havalimanı")
 OLUMSUZ = r"\b(yok|yoktur|değil|bulunmuyor|bulunmamaktadır|bulunmaz|hariç)\b"
 YASAK = {
     r"garanti(li)? (kazanç|getiri|kira)": "kazanç garantisi",
@@ -41,6 +52,11 @@ class Ev:
     fiyat: int
     ozellikler: list[str] = field(default_factory=list)
     yakin: dict[str, int] = field(default_factory=dict)
+    islem: str = "satılık"
+    mahalle: str = ""
+    net_m2: int = 0
+    aidat: int = 0
+    notlar: str = ""  # ofisin kendi eklediği doğru bilgi; metinde geçmesine izin verilir
 
 
 def _kucult(s: str) -> str:
@@ -51,51 +67,110 @@ def _sayi(s: str) -> int:
     return SAYILAR.get(s) or int(s.replace(".", ""))
 
 
-def denetle(metin: str, ev: Ev, azami_kelime: int = 120) -> list[str]:
+@dataclass(frozen=True)
+class Sorun:
+    mesaj: str
+    yap: str  # düğmede yazan ya da kişiye söylenen
+    parca: str = ""  # metindeki yanlış yer, aynen
+    duzgun: str | None = None  # parca yerine yazılacak; None: program düzeltemez, kişi karar verir
+
+    def __str__(self) -> str:
+        return self.mesaj
+
+
+def _binlik(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def denetle(metin: str, ev: Ev, azami_kelime: int = 120) -> list[Sorun]:
     """Sorunları döndürür. Boş liste: metin veriyle uyumlu."""
-    m, s = _kucult(metin), []
+    # Küçük harfe çevirme uzunluğu değiştirmez, bu yüzden bulunan yer asıl metinde de aynı yerdedir.
+    m, notlar, s = _kucult(metin), _kucult(ev.notlar), []
     rakam = r"(\d+(?:\.\d{3})*|" + "|".join(SAYILAR) + r")"
 
-    for x in set(re.findall(r"\b(\d\s?\+\s?\d)\b", m)):
-        if x.replace(" ", "") != ev.oda:
-            s.append(f"Oda sayısı {x} yazılmış, doğrusu {ev.oda}")
-    for x in set(re.findall(r"(\d+(?:\.\d{3})*)\s?(?:m2|m²|metrekare)", m)):
-        if _sayi(x) != ev.m2:
-            s.append(f"Alan {x} m² yazılmış, doğrusu {ev.m2} m²")
-    for x in set(re.findall(r"(\d+)\.\s?kat(?!lı)", m)):
-        if int(x) != ev.kat:
-            s.append(f"Kat {x} yazılmış, doğrusu {ev.kat}")
-    for x in set(re.findall(rf"\b{rakam} katlı", m)):
-        if _sayi(x) != ev.bina_kat:
-            s.append(f"Bina {x} katlı yazılmış, doğrusu {ev.bina_kat}")
-    for x in set(re.findall(rf"\b{rakam} (?:yıllık|yaşında)", m)):
-        if _sayi(x) != ev.bina_yasi:
-            s.append(f"Bina yaşı {x} yazılmış, doğrusu {ev.bina_yasi}")
-    if re.search(r"sıfır (bina|daire|ev)", m) and ev.bina_yasi > 0:
-        s.append(f"Sıfır bina yazılmış, bina {ev.bina_yasi} yaşında")
-    for x in set(re.findall(r"(\d+(?:\.\d{3})+)\s?(?:tl|₺|lira)", m)):
-        if _sayi(x) != ev.fiyat:
-            s.append(f"Fiyat {x} TL yazılmış, doğrusu {ev.fiyat:,} TL".replace(",", "."))
+    def yanlis(e: re.Match[str], ad: str, dogru: Any, yazilan: str = "", neden: str = "") -> None:
+        """e[1] yanlış değerdir; yalnızca o kısım doğrusuyla değişir."""
+        i, son = e.span()
+        yeni = metin[i:e.start(1)] + str(dogru) + metin[e.end(1):son] if dogru not in ("", None) else None
+        s.append(Sorun(f"{ad} {yazilan or metin[e.start(1):e.end(1)]} yazılmış, "
+                       + (neden or f"doğrusu {dogru}{yazilan[len(e[1]):]}"),
+                       f"“{yeni}” yap" if yeni else "Metinden çıkar", metin[i:son], yeni))
 
-    cumleler = re.split(r"(?<=[.!?])\s+|;", m)
-    for ad, desen in OZELLIKLER.items():
-        for c in cumleler:
-            if not re.search(desen, c):
+    for e in re.finditer(r"(?<![\d.,])(\d(?:[.,]5)?\s?\+\s?\d)\b", m):
+        if e[1].replace(" ", "").replace(",", ".") != ev.oda.replace(",", "."):
+            yanlis(e, "Oda sayısı", ev.oda, neden="" if ev.oda else "veride oda bilgisi yok")
+    for e in re.finditer(r"(\d+(?:\.\d{3})*)\s?(?:m2|m²|metrekare)", m):
+        if _sayi(e[1]) not in (ev.m2, ev.net_m2):
+            yanlis(e, "Alan", ev.m2, f"{e[1]} m²")
+    for e in re.finditer(r"(\d+)\.\s?kat(?!lı)", m):
+        if int(e[1]) != ev.kat:
+            yanlis(e, "Kat", ev.kat)
+    for e in re.finditer(rf"\b{rakam} katlı", m):
+        if _sayi(e[1]) != ev.bina_kat:
+            yanlis(e, "Bina kat sayısı", ev.bina_kat)
+    for e in re.finditer(rf"\b{rakam} (?:yıllık|yaşında)", m):
+        if _sayi(e[1]) != ev.bina_yasi:
+            yanlis(e, "Bina yaşı", ev.bina_yasi)
+    for e in re.finditer(r"(\d+(?:\.\d{3})+)\s?(?:tl|₺|lira)", m):
+        if _sayi(e[1]) not in (ev.fiyat, ev.aidat) and e[1] not in notlar:
+            yanlis(e, "Fiyat", _binlik(ev.fiyat), f"{e[1]} TL")
+    for e in re.finditer(r"(\d+(?:[.,]\d+)?\s?milyon)", m):
+        if round(float(re.sub(r"\s?milyon", "", e[1]).replace(",", ".")) * 1_000_000) != ev.fiyat:
+            yanlis(e, "Fiyat", _binlik(ev.fiyat))
+    ters = "kiralık" if ev.islem == "satılık" else "satılık"
+    for e in re.finditer(f"({ters})", m):
+        yanlis(e, "İlan türü", ev.islem)
+    for e in re.finditer(rf"\b(?:{'|'.join(YERLER)})\w*\s+(?:yürüyerek\s+)?(\d+) dakika", m):
+        yer = next(y for y in YERLER if e[0].startswith(y))
+        if ev.yakin.get(yer) != int(e[1]):
+            yanlis(e, yer.capitalize(), ev.yakin.get(yer), f"{e[1]} dakika",
+                   "" if yer in ev.yakin else "veride bu bilgi yok")
+
+    # Bahçelievler, Havuzbaşı gibi yer adları özellik sanılmasın: aynı uzunlukta boşlukla örtülür.
+    ortulu = m
+    for ad in filter(None, (_kucult(ev.ilce), _kucult(ev.mahalle))):
+        ortulu = ortulu.replace(ad, " " * len(ad))
+    for c in re.finditer(r"[^.!?;]*(?:[.!?;](?!\s|$)[^.!?;]*)*[.!?;]?", ortulu):
+        cumle = metin[c.start():c.end()].strip()
+        if not cumle:
+            continue
+        for ad, desen in OZELLIKLER.items():
+            if not re.search(desen, c[0]):
                 continue
-            var = not re.search(OLUMSUZ, c)
-            if var and ad not in ev.ozellikler:
-                s.append(f"Veride olmayan özellik: {OZELLIK_ADI[ad]}")
+            var = not re.search(OLUMSUZ, c[0])
+            if var and ad not in ev.ozellikler and not re.search(desen, notlar):
+                s.append(Sorun(f"Veride olmayan özellik: {OZELLIK_ADI[ad]}", "Evde varsa bilgilere ekle, yoksa çıkar",
+                               metin[c.start():c.end()][re.search(desen, c[0]).start():re.search(desen, c[0]).end()]))
             elif not var and ad in ev.ozellikler:
-                s.append(f"Var olan özellik yok denmiş: {OZELLIK_ADI[ad]}")
-
-    for yer, dakika in re.findall(r"(metro|okul|sahil|hastane|market)\w*\s+(?:yürüyerek\s+)?(\d+) dakika", m):
-        if ev.yakin.get(yer) != int(dakika):
-            dogru = f"doğrusu {ev.yakin[yer]} dakika" if yer in ev.yakin else "veride bu bilgi yok"
-            s.append(f"{yer.capitalize()} {dakika} dakika yazılmış, {dogru}")
-
-    s += [f"Kullanılmaması gereken ifade: {ad}" for desen, ad in YASAK.items() if re.search(desen, m)]
+                s.append(Sorun(f"Var olan özellik yok denmiş: {OZELLIK_ADI[ad]}", "Cümleyi sil", cumle, ""))
+        for desen, ad in YASAK.items():
+            if re.search(desen, c[0]):
+                s.append(Sorun(f"Kullanılmaması gereken ifade: {ad}", "Cümleyi sil", cumle, ""))
+    if (e := re.search(r"sıfır (?:bina|daire|ev)", m)) and ev.bina_yasi > 0:
+        s.append(Sorun(f"Sıfır bina yazılmış, bina {ev.bina_yasi} yaşında", "Metinden çıkar", metin[e.start():e.end()]))
     if (n := len(metin.split())) > azami_kelime:
-        s.append(f"Metin {n} kelime, sınır {azami_kelime}")
+        s.append(Sorun(f"Metin {n} kelime, sınır {azami_kelime}", "Kısalt"))
     if _kucult(ev.ilce) not in m:
-        s.append(f"İlçe adı geçmiyor: {ev.ilce}")
-    return list(dict.fromkeys(s))
+        s.append(Sorun(f"İlçe adı geçmiyor: {ev.ilce}", "Metne ekle"))
+    return list({x.mesaj: x for x in reversed(s)}.values())[::-1]
+
+
+def duzelt(metin: str, s: Sorun) -> str:
+    """Programın bildiği doğruyu yazar; boş düzeltme cümleyi siler."""
+    if s.duzgun is None or s.parca not in metin:
+        return metin
+    return re.sub(r"\s{2,}", " ", metin.replace(s.parca, s.duzgun)).strip()
+
+
+def isaretli(metin: str, sorunlar: list[Sorun]) -> list[tuple[str, str]]:
+    """Metni (parça, sorun) listesine böler; sorunu olmayan parçanın ikincisi boştur."""
+    araliklar: list[tuple[int, int, str]] = []
+    for s in sorunlar:
+        i = metin.find(s.parca) if s.parca else -1
+        if i >= 0 and not any(i < b and a < i + len(s.parca) for a, b, _ in araliklar):
+            araliklar.append((i, i + len(s.parca), s.mesaj))
+    parcalar, son = [], 0
+    for a, b, mesaj in sorted(araliklar):
+        parcalar += [(metin[son:a], ""), (metin[a:b], mesaj)]
+        son = b
+    return [p for p in [*parcalar, (metin[son:], "")] if p[0]]

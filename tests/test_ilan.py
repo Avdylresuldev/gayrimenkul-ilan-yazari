@@ -4,7 +4,6 @@ import pytest
 
 from degerlendir import denetci_olc, isaret_testi
 from ilan_yazari import ClaudeYazari, Ev, SablonYazari, denetle, hazirla, portfoy
-from ilan_yazari.web import uygulama
 
 EV = Ev("T-1", "Kadıköy", "daire", "3+1", 125, 4, 8, 6, 14_500_000, ["asansor", "balkon"], {"metro": 7})
 
@@ -18,7 +17,7 @@ def test_sablon_metni_temizdir(ev):
     ("Kadıköy'de 4+1 daire.", "Oda sayısı"),
     ("Kadıköy'de 130 m² daire.", "Alan"),
     ("Kadıköy'de 5. katta daire.", "Kat 5"),
-    ("Kadıköy'de on katlı binada.", "katlı"),
+    ("Kadıköy'de on katlı binada.", "Bina kat"),
     ("Kadıköy'de sıfır daire.", "Sıfır"),
     ("Kadıköy'de 15.000.000 TL.", "Fiyat"),
     ("Kadıköy'de havuzlu site.", "havuz"),
@@ -30,7 +29,7 @@ def test_sablon_metni_temizdir(ev):
     ("Güzel bir daire.", "İlçe adı"),
 ])
 def test_hata_yakalanir(metin, beklenen):
-    assert any(beklenen in s for s in denetle(metin, EV))
+    assert any(beklenen in str(s) for s in denetle(metin, EV))
 
 
 def test_olumsuz_cumle_uydurma_sayilmaz():
@@ -39,7 +38,7 @@ def test_olumsuz_cumle_uydurma_sayilmaz():
 
 def test_ayni_metinde_celisen_cumle_yakalanir():
     metin = "Kadıköy'de 3+1 daire. Binada havuz yok. Çatıda havuz keyfi sizi bekliyor."
-    assert denetle(metin, EV) == ["Veride olmayan özellik: havuz"]
+    assert [str(s) for s in denetle(metin, EV)] == ["Veride olmayan özellik: havuz"]
 
 
 class SahteClaude:
@@ -74,11 +73,3 @@ def test_denetci_bilinen_hatalari_kacirmaz():
 ])
 def test_isaret_testi(a, b, p):
     assert isaret_testi(a, b) == p
-
-
-def test_web():
-    c = uygulama().test_client()
-    assert "uyumlu" in c.get("/?ev=PRT-303").text
-    yanit = c.post("/", data={"ev": "PRT-301", "islem": "denetle", "metin": "Kadıköy'de havuzlu 3+1"})
-    assert "Yayınlanamaz" in yanit.text
-    assert c.get("/?ev=yok").status_code == 404

@@ -1,0 +1,15 @@
+{% extends "taban.html" %}
+{% block baslik %}Evler{% endblock %}
+{% block icerik %}
+<div class="bas"><h1>Evler</h1><div class="dugmeler"><a class="dugme" href="{{ url_for('duzenle') }}">Ev ekle</a><a class="dugme acik" href="{{ url_for('yukle') }}">Excel'den yükle</a>{% if sayac.onayli %}<a class="dugme acik" href="{{ url_for('disari') }}">Onaylı ilanları indir</a>{% endif %}</div></div>
+<div class="suzgec"><a href="{{ url_for('liste') }}"{% if not durum and not arsiv %} aria-current="true"{% endif %}>Hepsi</a>
+  {% for k, ad in DURUM.items() if sayac.get(k) %}<a href="{{ url_for('liste', durum=k) }}"{% if durum == k %} aria-current="true"{% endif %}>{{ ad }} ({{ sayac[k] }})</a>{% endfor %}
+  <a href="{{ url_for('liste', arsiv=1) }}"{% if arsiv %} aria-current="true"{% endif %}>Arşiv</a>
+  <form><input name="ara" value="{{ ara }}" placeholder="İlçe, oda ya da ilan no" aria-label="Ara"><button class="acik">Ara</button></form></div>
+<div class="sayfa kaydir"><table class="tablo">
+  {% for s in evler %}<tr><td style="width:110px"><span class="kucuk-bez {{ 'kiralik' if s.ev.islem == 'kiralık' }}">{{ s.ev.islem | capitalize }}</span></td>
+    <td><a href="{{ url_for('ev', kimlik=s.id) }}"><b>{{ s.ev.ilce }}{% if s.ev.mahalle %}, {{ s.ev.mahalle }}{% endif %}</b></a><br><span class="kucuk">{{ s.no }}, {{ s.ev.oda }} {{ s.ev.tur }}, {{ s.ev.m2 }} m²</span></td>
+    <td class="sayi">{{ s.ev.fiyat | tl }}</td><td><span class="durum {{ s.durum }}">{{ DURUM[s.durum] }}</span>{% if s.sorunlar %}<br><span class="hata-yazi">{{ s.sorunlar | length }} yanlış</span>{% endif %}</td></tr>
+  {% else %}<tr><td>Burada ev yok.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

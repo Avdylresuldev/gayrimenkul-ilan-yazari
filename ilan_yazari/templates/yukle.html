@@ -1,0 +1,8 @@
+{% extends "taban.html" %}
+{% block baslik %}Excel'den yükle{% endblock %}
+{% block icerik %}
+<div class="acilis"><div><h1>{% if sonuc %}{{ sonuc.evler | length }} ev alındı{% else %}Excel'den yükle{% endif %}</h1><p>{% if sonuc %}{{ yeni }} tanesi yeni, {{ sonuc.evler | length - yeni }} tanesi güncellendi.{% else %}Başlıklar şablondaki gibi olmalı.{% endif %}</p></div>
+  <form class="yukle" method="post" enctype="multipart/form-data"><label class="birak"><b>Ev listeni buraya bırak</b><span>Excel ya da CSV</span><input type="file" name="dosya" accept=".xlsx,.csv" required><button class="js-yok">Yükle</button></label></form></div>
+{% if sonuc and sonuc.hatalar %}<div class="sayfa"><h2>Bakman gereken satırlar</h2><ul style="margin-top:10px">{% for h in sonuc.hatalar %}<li class="hata-yazi" style="padding:4px 0">{{ h }}</li>{% endfor %}</ul><p class="kucuk" style="margin-top:10px">Excel'de düzeltip aynı dosyayı yeniden yükle. Alınmış evler çoğalmaz.</p></div>{% endif %}
+<div class="dugmeler">{% if sonuc and sonuc.evler %}<a class="dugme" href="/">Yapılacaklara dön</a>{% endif %}<a class="dugme acik" href="{{ url_for('sablon') }}">Boş şablonu indir</a></div>
+{% endblock %}

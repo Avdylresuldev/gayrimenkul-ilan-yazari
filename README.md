@@ -1,30 +1,75 @@
-# Gayrimenkul İlan Yazarı
+# İlan Yazarı
 
-Portföy bilgisinden ilan metni yazar ve yayına gitmeden önce metindeki her iddiayı veriyle karşılaştırır. Model olmayan bir havuz eklerse metin geri döner.
+Emlak ofisinin ev listesinden ilan yazar ve metni evin bilgileriyle karşılaştırır. **Yanlış yazılan yeri metnin içinde kırmızıyla çizer, doğrusunu tek tuşla yazar.** Fiyat değişince yayındaki ilanın artık yanlış olduğunu da söyler.
 
-*Writes property listings from structured data, then fact-checks every claim against that data. Text with an invented feature goes back to the model, never to publication.*
+*Writes property listings from an Excel sheet, strikes out every wrong claim in red and fixes it with one click. When a price changes, it tells you which live listing is now wrong. Runs on your own computer.*
 
-![İlan ekranı](docs/ekran.png)
+![İlan sayfası](docs/ilan.png)
 
-## Çalıştır
+## Hemen dene
+
+**Windows, hiçbir şey kurmadan:**
+
+1. [IlanYazari.exe dosyasını indir](https://github.com/Avdylresuldev/gayrimenkul-ilan-yazari/releases/latest/download/IlanYazari.exe).
+2. Çift tıkla. Windows uyarı verirse **Ek bilgi**, sonra **Yine de çalıştır** de. Uyarı, dosyanın ücretli bir imzası olmadığı için çıkar.
+3. Siyah pencerede **1** yazıp Enter'a bas. Tarayıcı kendiliğinden açılır.
+
+**Mac ve Linux** (Python 3.11 ya da yenisi gerekir):
 
 ```bash
-pip install -r requirements.txt
-python -m ilan_yazari.web      # http://127.0.0.1:5003
+git clone https://github.com/Avdylresuldev/gayrimenkul-ilan-yazari
+cd gayrimenkul-ilan-yazari
+./baslat.sh --demo
 ```
 
-API anahtarı yoksa metni basit bir şablon yazar; metin kutusunu elle değiştirip denetçiyi deneyebilirsiniz. `ANTHROPIC_API_KEY` tanımlıysa Claude yazar.
+Windows'ta kaynak koddan çalıştırmak istersen `baslat.bat` dosyasına çift tıkla.
+
+## İki dakikalık örnek
+
+1. Ana sayfada en üstte **Yayındaki ilan artık yanlış** yazıyor. Ataşehir'deki evin fiyatı 9.800.000'den 9.400.000 TL'ye inmiş, ilanda eski fiyat kalmış.
+2. **Kadıköy, 3+1** ilanını aç. İlanda 4+1, 5. kat, olmayan bir havuz ve "son fırsat" yazıyor. Hepsi kırmızıyla çizili.
+3. **Düzelebilenlerin hepsini düzelt** düğmesine bas. Oda, kat, metro ve baskı dili düzelir. Havuz kalır: evde var mı yok mu, ona sen karar verirsin.
+4. Havuzlu cümleyi alttaki kutudan sil, **Kaydet ve kontrol et** de. Metni oku, kutuyu işaretle, onayla.
+5. Onaylanan ilanı kopyala, ilan sitesine yapıştır.
+
+![Ana sayfa](docs/bugun.png)
+
+## Kendi ofisinde kullan
+
+1. Programı aç, **2** yaz. Ofis adını, kullanıcı adını ve parolanı gir.
+2. Boş Excel şablonunu indir, evlerini yaz ve dosyayı ana sayfadaki kutuya bırak. Yanlış satır diğerlerini durdurmaz; hangi satırda ne olduğu yazar.
+3. **İlanları yazdır** de, her birini oku ve onayla.
+4. Fiyat değişince Excel'i güncelleyip yeniden bırak. Onaylı ilanlardan yanlış kalanlar ana sayfaya düşer.
+
+İlanları hazır şablon yazar: doğru ama sıradan. Daha akıcı metin için **Yönetim** sayfasından Claude anahtarı girilir; o zaman evin bilgileri Anthropic'e gönderilir. Kayıtlar senin bilgisayarında durur.
+
+**Ofisteki herkes için** bir sunucuya Docker ile kurulur:
+
+```bash
+docker compose up -d
+docker compose logs      # ilk kurulum adresi ve kodu burada yazar
+```
+
+Program yalnızca o makineden açılır. Ağa açarken önüne https sağlayan nginx ya da Caddy koy, ayarları `.env.example` dosyasında. Parolanı unutursan: `python -m ilan_yazari parola KULLANICI`.
 
 ## Nasıl çalışır
 
 ```mermaid
 flowchart LR
-  A[Ev bilgisi] --> B[Model yazar] --> C{Denetçi}
-  C -- temiz --> D[Yayınlanabilir]
-  C -- sorunlu --> E[Sorunlar modele<br>geri gider]
-  E --> B
-  C -- üç denemede<br>düzelmedi --> F[İnsana kalır]
+  A[Excel listesi] --> B[İlan yazılır] --> C{Denetçi}
+  C -- yanlış var --> D[Kırmızı çizer,<br>doğrusunu önerir] --> C
+  C -- temiz --> E[İnsan okur,<br>onaylar] --> F[Yayına hazır]
+  F -- ev bilgisi değişti --> C
 ```
+
+| Dosya | Görevi |
+| --- | --- |
+| `denetci.py` | Metindeki her sayıyı ve özelliği evin bilgisiyle karşılaştırır |
+| `yazar.py`, `istemler/` | Şablon ya da Claude ile yazar, yanlış varsa Claude'a geri gönderir |
+| `aktar.py` | Excel ve CSV |
+| `rehber.py` | Yapılacak işler |
+| `depo.py`, `vt.py` | Evler, ilanlar, onaylar, geçmiş |
+| `hesap.py`, `calistir.py` | Kurulum, giriş, başlatma |
 
 ## Tasarım kararları
 
@@ -40,27 +85,28 @@ flowchart LR
 
 | Eklenen hata | Yakalanan |
 | --- | --- |
-| Yanlış metrekare | 18/18 |
-| Yanlış oda sayısı | 18/18 |
-| Yanlış kat | 12/12 |
-| Yanlış fiyat | 12/12 |
-| Uydurma özellik (havuz, asansör...) | 18/18 |
-| Uydurma mesafe | 18/18 |
-| Kazanç sözü | 18/18 |
-| **Listede olmayan iddia** ("mutfak yenilendi") | **0/18** |
+| Yanlış metrekare, yanlış oda sayısı | 18/18, 18/18 |
+| Yanlış kat, yanlış fiyat | 12/12, 12/12 |
+| "15,5 milyon" gibi yazılmış yanlış fiyat | 18/18 |
+| Uydurma özellik (havuz, asansör...) ve tadilat | 18/18, 18/18 |
+| Uydurma mesafe, kazanç sözü | 18/18, 18/18 |
+| **Listede olmayan iddia** ("sokak çok sessiz") | **0/18** |
 | Doğru metinde boş alarm | 0/18 |
 
-Son satırdan bir önceki, denetçinin açık noktasıdır: yalnızca bildiği özellikleri arar. Bu tür iddialar için yayından önce insan okuması gerekir.
-
-İlk ölçümde uydurma özellik 17/18 çıkmıştı. Bakınca iki hata bulundu: "eşya da var" kalıbı tanınmıyordu ve bir özellik için yalnızca ilk cümle inceleniyordu. İkisi de düzeltildi ve test eklendi.
+Sondan bir önceki satır denetçinin açık noktasıdır: yalnızca bildiği 23 özelliği arar. Bu yüzden insan okumadan ilan onaylanmaz.
 
 ## Sınırlar
 
-- Portföydeki evler uydurma.
-- İki prompt gerçek modelle henüz karşılaştırılmadı. `python degerlendir.py --istem v1 v2` bunu yapar, API anahtarı ve ücret gerektirir.
+- Örnek evler uydurma.
+- Claude ile yazma yolu sahte cevaplarla test edildi. İki prompt'un gerçek modelle karşılaştırması yapılmadı; `python degerlendir.py --istem v2 v3` bunu yapar, anahtar ve ücret gerektirir.
+- İlan sitelerine doğrudan bağlanmaz. Onaylı metin kopyalanır ya da Excel olarak indirilir.
+- Fotoğraf yönetmez.
 
-## Test
+## Geliştirme
 
 ```bash
-pip install pytest && pytest
+pip install -r requirements-gelistirme.txt
+pytest
 ```
+
+Yazı tipi: Fira Sans (SIL Open Font License).

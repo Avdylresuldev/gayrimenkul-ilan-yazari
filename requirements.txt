@@ -1,2 +1,4 @@
 flask>=3.0
-anthropic>=1.0  # yalnızca gerçek modelle çalıştırırken gerekir
+waitress>=3.0
+openpyxl>=3.1
+anthropic>=1.0

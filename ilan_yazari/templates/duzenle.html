@@ -1,0 +1,14 @@
+{% extends "taban.html" %}
+{% block baslik %}{{ 'Ev bilgileri' if s else 'Ev ekle' }}{% endblock %}
+{% block icerik %}
+<h1 style="margin-bottom:22px">{{ 'Ev bilgileri' if s else 'Ev ekle' }}</h1>
+<form method="post" class="sayfa form">
+  {% set ornek = {'no': 'PRT-1', 'mahalle': 'Moda', 'tur': 'daire', 'oda': '3+1', 'kat': '4 ya da zemin', 'bina_kat': '8', 'bina_yasi': '6, yeni binaysa 0', 'fiyat': '14.500.000', 'aidat': '2.500', 'm2': '125', 'net_m2': '110', 'ilce': 'Kadıköy'} %}
+  {% for baslik, a in SUTUN.items() %}
+  {% if a == 'islem' %}<label>{{ baslik }} <select name="islem">{% for i in ('satılık', 'kiralık') %}<option{% if degerler.get(a) == i %} selected{% endif %}>{{ i }}</option>{% endfor %}</select></label>
+  {% elif a in ('ozellikler', 'yakin', 'notlar') %}<label class="genis">{{ baslik }}{% if a == 'ozellikler' %}, virgülle ayır{% elif a == 'yakin' %}, dakikasıyla: metro 7, sahil 12{% else %}, metinde geçmesini istediğin doğru bilgi{% endif %} <input name="{{ a }}" value="{{ degerler.get(a, '') }}"{% if a == 'ozellikler' %} placeholder="{{ OZELLIK.values() | list | join(', ') }}"{% endif %}></label>
+  {% else %}<label>{{ baslik }} <input name="{{ a }}" value="{{ degerler.get(a, '') }}" placeholder="{{ ornek.get(a, '') }}"{% if a in ('no', 'ilce', 'm2', 'fiyat') %} required{% endif %}{% if a == 'no' and s %} readonly{% endif %}></label>{% endif %}
+  {% endfor %}
+  <div class="genis"><button>Kaydet</button></div>
+</form>
+{% endblock %}

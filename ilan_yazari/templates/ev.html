@@ -1,0 +1,36 @@
+{% extends "taban.html" %}
+{% block baslik %}{{ ev.ilce }}{% endblock %}
+{% block icerik %}
+<div class="bez {{ 'kiralik' if ev.islem == 'kiralık' }}"><span class="tur">{{ 'SATILIK' if ev.islem == 'satılık' else 'KİRALIK' }}</span>
+  <span class="yer">{{ ev.ilce }}{% if ev.mahalle %}, {{ ev.mahalle }}{% endif %}<br>{{ ev.oda }} {{ ev.tur }}, {{ ev.m2 }} m²</span><span class="fiyat">{{ ev.fiyat | tl }}</span></div>
+<div class="iki">
+  <div>
+    {% if not s.metin %}
+    <div class="sayfa"><h2>Bu evin ilanı yazılmadı</h2><form method="post" style="margin-top:14px"><button name="islem" value="yaz">İlanı yazdır</button></form></div>
+    {% else %}
+    <div class="ilan">{% for metin, sorun in parcalar %}{% if sorun %}<mark title="{{ sorun }}">{{ metin }}</mark>{% else %}{{ metin }}{% endif %}{% endfor %}</div>
+    {% if s.sorunlar %}
+    <ul class="yanlislar">{% for x in s.sorunlar %}<li><b>{{ x }}</b>
+      {% if x.duzgun is not none %}<form method="post"><input type="hidden" name="sira" value="{{ loop.index0 }}"><button name="islem" value="duzelt" class="acik">{{ x.yap }}</button></form>{% else %}<span class="not">{{ x.yap }}</span>{% endif %}</li>{% endfor %}
+      {% if s.sorunlar | selectattr('duzgun', 'ne', none) | list | length > 1 %}<li><span>Kalanları aşağıdaki kutudan elle düzelt.</span><form method="post"><button name="islem" value="duzelt">Düzelebilenlerin hepsini düzelt</button></form></li>{% endif %}</ul>
+    {% elif s.durum != 'onayli' %}
+    <form method="post" class="yanlislar" style="padding-top:16px"><label class="onay"><input type="checkbox" name="okudum" required> Metni baştan sona okudum, yanlış bilgi yok.</label><button name="islem" value="onayla">İlanı onayla</button></form>
+    {% else %}
+    <div class="yanlislar mesaj" style="padding-top:16px"><pre hidden>{{ s.metin }}</pre><p class="durum onayli" style="margin-bottom:10px">{{ s.onaylayan }} onayladı</p><button type="button" data-kopyala>İlanı kopyala</button></div>
+    {% endif %}
+    <details class="sayfa" style="margin-top:20px"{% if s.sorunlar | selectattr('duzgun', 'none') | list %} open{% endif %}><summary>Metni elle değiştir</summary>
+      <form method="post" style="margin-top:12px"><textarea name="metin" style="min-height:190px;font-size:17px" aria-label="İlan metni">{{ s.metin }}</textarea>
+        <div class="dugmeler" style="margin-top:10px"><button name="islem" value="kaydet">Kaydet ve kontrol et</button><button name="islem" value="yaz" class="acik">Baştan yazdır</button></div></form></details>
+    {% endif %}
+  </div>
+  <div>
+    <div class="sayfa"><div class="bas"><h2>Evin bilgileri</h2><a href="{{ url_for('duzenle', kimlik=s.id) }}">Değiştir</a></div>
+      <dl class="bilgi"><dt>İlan no</dt><dd>{{ s.no }}</dd><dt>Oda</dt><dd>{{ ev.oda or 'yok' }}</dd><dt>Alan</dt><dd>{{ ev.m2 }} m²{% if ev.net_m2 %}, net {{ ev.net_m2 }}{% endif %}</dd>
+        {% if ev.bina_kat %}<dt>Kat</dt><dd>{{ ev.kat }} / {{ ev.bina_kat }}</dd><dt>Bina yaşı</dt><dd>{{ ev.bina_yasi }}</dd>{% endif %}{% if ev.aidat %}<dt>Aidat</dt><dd>{{ ev.aidat | tl }}</dd>{% endif %}
+        <dt>Özellikler</dt><dd>{% for o in ev.ozellikler %}{{ OZELLIK[o] }}{{ ', ' if not loop.last }}{% else %}yok{% endfor %}</dd>
+        <dt>Yakın</dt><dd>{% for y, dk in ev.yakin.items() %}{{ y }} {{ dk }} dk{{ ', ' if not loop.last }}{% else %}yok{% endfor %}</dd>{% if ev.notlar %}<dt>Notlar</dt><dd>{{ ev.notlar }}</dd>{% endif %}</dl></div>
+    <div class="sayfa"><h2>Geçmiş</h2><ul class="kucuk" style="margin:10px 0 16px">{% for x in gecmis %}<li>{{ x.zaman }}, {{ x.kim }}: {{ x.olay }}</li>{% endfor %}</ul>
+      <form method="post"><button name="islem" value="{{ 'geri' if s.arsiv else 'arsivle' }}" class="acik">{{ 'Arşivden çıkar' if s.arsiv else ('Satıldı' if ev.islem == 'satılık' else 'Kiralandı') + ', arşive kaldır' }}</button></form></div>
+  </div>
+</div>
+{% endblock %}
