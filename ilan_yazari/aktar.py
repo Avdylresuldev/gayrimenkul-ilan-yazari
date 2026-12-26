@@ -12,7 +12,7 @@ from typing import Any
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 
-from .denetci import OZELLIK, YERLER, Ev, _kucult
+from .denetci import OZELLIK, YERLER, Ev, kucult
 
 # Excel başlığı → alan adı. Aynı sıra boş şablonda ve ev ekleme formunda da kullanılır.
 SUTUNLAR = {
@@ -37,7 +37,7 @@ class Okuma:
 
 
 def _sade(s: Any) -> str:
-    return re.sub(r"[^a-zçğıöşü0-9²]", "", _kucult(str(s or "")))
+    return re.sub(r"[^a-zçğıöşü0-9²]", "", kucult(str(s or "")))
 
 
 def _tam_sayi(deger: Any, ad: str, zorunlu: bool = False) -> int:
@@ -59,7 +59,7 @@ def ev_cevir(ham: Mapping[str, Any]) -> tuple[Ev, list[str]]:
     al = {a: str(ham.get(a) if ham.get(a) is not None else "").strip() for a in SUTUNLAR.values()}
     if not al["no"] or not al["ilce"]:
         raise SatirHatasi("İlan no ve ilçe boş olamaz")
-    islem = _kucult(al["islem"] or "satılık")
+    islem = kucult(al["islem"] or "satılık")
     if islem not in ("satılık", "kiralık"):
         raise SatirHatasi(f"İşlem satılık ya da kiralık olmalı, yazılan: {al['islem']}")
     oda = al["oda"].replace(" ", "").replace(",", ".")
@@ -68,7 +68,7 @@ def ev_cevir(ham: Mapping[str, Any]) -> tuple[Ev, list[str]]:
 
     notlar, uyarilar, ozellikler = [al["notlar"]] if al["notlar"] else [], [], []
     for parca in filter(None, map(str.strip, re.split(r"[,;\n]", al["ozellikler"]))):
-        kucuk = _kucult(parca)
+        kucuk = kucult(parca)
         kod = next((k for k, (ad, desen) in OZELLIK.items() if kucuk == ad or re.search(desen, kucuk)), None)
         if kod:
             ozellikler.append(kod)
@@ -77,15 +77,15 @@ def ev_cevir(ham: Mapping[str, Any]) -> tuple[Ev, list[str]]:
             uyarilar.append(f"“{parca}” özellik listesinde yok, Notlar alanına yazıldı")
     yakin = {}
     for parca in filter(None, map(str.strip, re.split(r"[,;\n]", al["yakin"]))):
-        m = re.fullmatch(r"(\D+?)\s*:?\s*(\d+)\s*(?:dk|dakika)?\.?", _kucult(parca))
+        m = re.fullmatch(r"(\D+?)\s*:?\s*(\d+)\s*(?:dk|dakika)?\.?", kucult(parca))
         if not m or m[1] not in YERLER:
             raise SatirHatasi(f"Yakın yer “metro 7” gibi yazılmalı, yazılan: {parca}. "
                               f"Bilinen yerler: {', '.join(YERLER)}")
         yakin[m[1]] = int(m[2])
 
-    kat = _kucult(al["kat"])
+    kat = kucult(al["kat"])
     ev = Ev(no=al["no"], ilce=al["ilce"], mahalle=re.sub(r"\s*(mah\.?|mahallesi)$", "", al["mahalle"], flags=re.I),
-            tur=_kucult(al["tur"] or "daire"), oda=oda, islem=islem,
+            tur=kucult(al["tur"] or "daire"), oda=oda, islem=islem,
             m2=_tam_sayi(ham.get("m2"), "Brüt m²", True), net_m2=_tam_sayi(ham.get("net_m2"), "Net m²"),
             kat=KATLAR[kat] if kat in KATLAR else _tam_sayi(ham.get("kat"), "Kat"),
             bina_kat=_tam_sayi(ham.get("bina_kat"), "Bina kat sayısı"),

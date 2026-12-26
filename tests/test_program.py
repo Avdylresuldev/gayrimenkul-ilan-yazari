@@ -183,3 +183,10 @@ def test_elle_eklenen_ev(kurulu):
     assert "sayı olmalı" in c.post("/ev/yeni", data={**SATIR, "fiyat": "x"}).text
     assert "Bu evin ilanı yazılmadı" in c.post("/ev/yeni", data=SATIR, follow_redirects=True).text
     assert "zaten var" in c.post("/ev/yeni", data=SATIR).text
+
+
+def test_arama_buyuk_i_harfini_bulur(kurulu):
+    c = kurulu[1]
+    c.post("/ev/yeni", data={**SATIR, "ilce": "İzmit"})
+    assert all("İzmit" in c.get(f"/evler?ara={a}").text for a in ("izmit", "İZMİT"))
+    assert "İzmit" not in c.get("/evler?ara=ankara").text

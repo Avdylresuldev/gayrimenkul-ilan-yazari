@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from .denetci import OZELLIK_ADI, Ev, Sorun, denetle
+from .denetci import OZELLIK_ADI, Ev, Sorun, bas_harf, denetle
 
 VARSAYILAN_MODEL = os.environ.get("CLAUDE_MODEL", "claude-haiku-5-5")
 ISTEMLER = Path(__file__).parent / "istemler"
@@ -34,7 +34,7 @@ class SablonYazari:
             c.append(f"{yas}, {ev.bina_kat} katlı yapının {kat} katında.")
         if ev.ozellikler:
             c.append("Öne çıkanlar: " + ", ".join(OZELLIK_ADI[o] for o in ev.ozellikler) + ".")
-        c += [f"{yer.capitalize()} {dk} dakika." for yer, dk in ev.yakin.items()]
+        c += [f"{bas_harf(yer)} {dk} dakika." for yer, dk in ev.yakin.items()]
         if ev.notlar:
             c.append(ev.notlar.strip().rstrip(".") + ".")
         fiyat = "Aylık kira" if ev.islem == "kiralık" else "Fiyat"

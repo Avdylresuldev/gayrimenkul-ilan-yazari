@@ -13,7 +13,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
-from .denetci import Ev, denetle, duzelt
+from .denetci import Ev, denetle, duzelt, kucult
 from .vt import KayitYok, Vt
 from .yazar import Yazar, hazirla
 
@@ -60,9 +60,9 @@ class Depo:
 
     def listele(self, durum: str = "", ara: str = "", arsiv: bool = False) -> list[dict[str, Any]]:
         satirlar = map(_satir, self.vt.db.execute("SELECT * FROM ev WHERE arsiv = ? ORDER BY id DESC", (int(arsiv),)))
-        ara = ara.strip().lower()
+        ara = kucult(ara.strip())
         return [s for s in satirlar if (not durum or s["durum"] == durum)
-                and (not ara or ara in f"{s['no']} {s['ev'].ilce} {s['ev'].mahalle} {s['ev'].oda}".lower())]
+                and (not ara or ara in kucult(f"{s['no']} {s['ev'].ilce} {s['ev'].mahalle} {s['ev'].oda}"))]
 
     def sayac(self) -> dict[str, int]:
         return {r["durum"]: r["n"] for r in self.vt.db.execute(

@@ -59,8 +59,12 @@ class Ev:
     notlar: str = ""  # ofisin kendi eklediği doğru bilgi; metinde geçmesine izin verilir
 
 
-def _kucult(s: str) -> str:
+def kucult(s: str) -> str:
     return s.replace("I", "ı").replace("İ", "i").lower()
+
+
+def bas_harf(s: str) -> str:
+    return ("İ" if s[0] == "i" else s[0].upper()) + s[1:]
 
 
 def _sayi(s: str) -> int:
@@ -85,7 +89,7 @@ def _binlik(n: int) -> str:
 def denetle(metin: str, ev: Ev, azami_kelime: int = 120) -> list[Sorun]:
     """Sorunları döndürür. Boş liste: metin veriyle uyumlu."""
     # Küçük harfe çevirme uzunluğu değiştirmez, bu yüzden bulunan yer asıl metinde de aynı yerdedir.
-    m, notlar, s = _kucult(metin), _kucult(ev.notlar), []
+    m, notlar, s = kucult(metin), kucult(ev.notlar), []
     rakam = r"(\d+(?:\.\d{3})*|" + "|".join(SAYILAR) + r")"
 
     def yanlis(e: re.Match[str], ad: str, dogru: Any, yazilan: str = "", neden: str = "") -> None:
@@ -123,12 +127,12 @@ def denetle(metin: str, ev: Ev, azami_kelime: int = 120) -> list[Sorun]:
     for e in re.finditer(rf"\b(?:{'|'.join(YERLER)})\w*\s+(?:yürüyerek\s+)?(\d+) dakika", m):
         yer = next(y for y in YERLER if e[0].startswith(y))
         if ev.yakin.get(yer) != int(e[1]):
-            yanlis(e, yer.capitalize(), ev.yakin.get(yer), f"{e[1]} dakika",
+            yanlis(e, bas_harf(yer), ev.yakin.get(yer), f"{e[1]} dakika",
                    "" if yer in ev.yakin else "veride bu bilgi yok")
 
     # Bahçelievler, Havuzbaşı gibi yer adları özellik sanılmasın: aynı uzunlukta boşlukla örtülür.
     ortulu = m
-    for ad in filter(None, (_kucult(ev.ilce), _kucult(ev.mahalle))):
+    for ad in filter(None, (kucult(ev.ilce), kucult(ev.mahalle))):
         ortulu = ortulu.replace(ad, " " * len(ad))
     for c in re.finditer(r"[^.!?;]*(?:[.!?;](?!\s|$)[^.!?;]*)*[.!?;]?", ortulu):
         cumle = metin[c.start():c.end()].strip()
@@ -150,7 +154,7 @@ def denetle(metin: str, ev: Ev, azami_kelime: int = 120) -> list[Sorun]:
         s.append(Sorun(f"Sıfır bina yazılmış, bina {ev.bina_yasi} yaşında", "Metinden çıkar", metin[e.start():e.end()]))
     if (n := len(metin.split())) > azami_kelime:
         s.append(Sorun(f"Metin {n} kelime, sınır {azami_kelime}", "Kısalt"))
-    if _kucult(ev.ilce) not in m:
+    if kucult(ev.ilce) not in m:
         s.append(Sorun(f"İlçe adı geçmiyor: {ev.ilce}", "Metne ekle"))
     return list({x.mesaj: x for x in reversed(s)}.values())[::-1]
 
