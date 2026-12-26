@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import os
 import tempfile
 from dataclasses import replace
@@ -11,17 +13,21 @@ from typing import Any
 from flask import Flask, Response, flash, g, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException, NotFound
 
+from . import cevap as soru_cevap
 from .aktar import ORNEK_SATIR, SUTUNLAR, SatirHatasi, ev_cevir, excel, form_degerleri, oku
-from .denetci import OZELLIK_ADI, YERLER, isaretli
+from .arama import Arama, bol
+from .denetci import OZELLIK_ADI, YERLER, denetle, isaretli
 from .depo import Depo, DepoHatasi
 from .hesap import giris_kur, yonetici_ister
-from .rehber import isler
+from .musteri import NIYET, ClaudeAnlayici, Istek, cevap, kurallarla_anla
+from .rehber import isler, mesaj_isleri
 from .vt import KayitYok, Vt
 from .yazar import ClaudeYazari, SablonYazari, YazimHatasi, portfoy
 
 DURUM = {"yok": "Yazılmadı", "taslak": "Onay bekliyor", "onayli": "Onaylı", "eskidi": "Bilgi değişti"}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TOPLU = 10  # Claude ile tek istekte en çok bu kadar ilan yazılır
+VERI = Path(__file__).parent.parent / "veri"
 
 
 def _demo_durumu(depo: Depo) -> None:
@@ -39,6 +45,18 @@ def _demo_durumu(depo: Depo) -> None:
     depo.kaydet(replace(ev, fiyat=ev.fiyat - 400_000), "demo")  # fiyat düştü, onaylı ilan eskidi
 
 
+def _boya(metin: str, yerler: list[tuple[int, int]]) -> list[tuple[str, bool]]:
+    """Metni (parça, anlaşıldı mı) listesine böler. Üst üste binen yerler birleşir."""
+    sonuc, son = [], 0
+    for a, b in yerler:
+        if b <= son:
+            continue
+        a = max(a, son)
+        sonuc += [(metin[son:a], False), (metin[a:b], True)]
+        son = b
+    return [p for p in [*sonuc, (metin[son:], False)] if p[0]]
+
+
 def uygulama(klasor: Path, kurulum_kodu: str = "", demo: bool = False, yazar: Any = None) -> tuple[Flask, Vt]:
     app = Flask(__name__)
     vt = Vt(klasor / "ilan.db", "")
@@ -48,15 +66,31 @@ def uygulama(klasor: Path, kurulum_kodu: str = "", demo: bool = False, yazar: An
     def anahtar() -> str:
         return vt.ayar("claude_anahtari") or os.environ.get("ANTHROPIC_API_KEY", "")
 
-    def yazici() -> Any:
-        return yazar or (ClaudeYazari(anahtar=anahtar()) if anahtar() else SablonYazari())
+    def yazici(komut: str = "") -> Any:
+        ad = komut or vt.ayar("komut", "v3")
+        return yazar or (ClaudeYazari(ad, anahtar=anahtar(), metin=depo.komutlar().get(ad, "")) if anahtar()
+                         else SablonYazari())
 
-    app.jinja_env.globals.update(OZELLIK=OZELLIK_ADI, DURUM=DURUM, SUTUN=SUTUNLAR, YERLER=YERLER)
+    def anla(metin: str) -> tuple[Istek, list[tuple[int, int]]]:
+        """Claude varsa isteği o çıkarır. Mesajda işaretlenen yerleri her zaman kurallar bulur."""
+        istek, yerler = kurallarla_anla(metin)
+        if anahtar():
+            try:
+                istek = ClaudeAnlayici(anahtar=anahtar()).anla(metin)
+            except Exception:  # noqa: BLE001  ağ, kota ve anahtar hatasında kuralların sonucu kullanılır
+                flash("Claude'a ulaşılamadı, mesajı hazır kurallar okudu.", "hata")
+        return istek, yerler
+
+    app.jinja_env.globals.update(OZELLIK=OZELLIK_ADI, DURUM=DURUM, SUTUN=SUTUNLAR, YERLER=YERLER, NIYET=NIYET)
     app.jinja_env.filters["tl"] = lambda t: f"{t:,} TL".replace(",", ".")
 
     def ornek_yukle(kim: str) -> None:
         for ev in portfoy():
             depo.kaydet(ev, kim)
+        for m in json.loads((VERI / "mesajlar.json").read_text(encoding="utf-8")):
+            depo.mesaj_ekle(m["kimden"], m["metin"], *kurallarla_anla(m["metin"]))
+        for yol in sorted((VERI / "belgeler").glob("*.md")):
+            depo.belge_ekle(yol.stem, yol.read_text(encoding="utf-8"), kim)
 
     if demo:
         vt.ayar_yaz("kurum", "Örnek Emlak")
@@ -90,7 +124,8 @@ def uygulama(klasor: Path, kurulum_kodu: str = "", demo: bool = False, yazar: An
     @app.get("/")
     def bugun_sayfasi() -> str:
         evler = depo.listele()
-        return render_template("bugun.html", isler=isler(evler), toplam=len(evler),
+        hepsi = sorted([*isler(evler), *mesaj_isleri(depo.mesajlar())], key=lambda i: i.oncelik)
+        return render_template("bugun.html", isler=hepsi, toplam=len(evler),
                                onayli=sum(e["durum"] == "onayli" for e in evler))
 
     @app.get("/evler")
@@ -180,6 +215,93 @@ def uygulama(klasor: Path, kurulum_kodu: str = "", demo: bool = False, yazar: An
         except YazimHatasi as e:
             flash(str(e), "hata")
         return redirect("/")
+
+    # --- Müşteriler ---
+
+    @app.route("/musteriler", methods=["GET", "POST"])
+    def musteriler() -> Any:
+        if request.method == "POST":
+            metin = request.form.get("metin", "")[:4000]
+            try:
+                depo.mesaj_ekle(request.form.get("kimden", ""), metin, *anla(metin))
+            except DepoHatasi as e:
+                flash(str(e), "hata")
+            return redirect(url_for("musteriler"))
+        evler = [s["ev"] for s in depo.listele()]
+        acik = [{**m, "cevap": cevap(m["istek"], evler, vt.ayar("kurum")), "parcalar": _boya(m["metin"], m["yerler"])}
+                for m in depo.mesajlar()]
+        return render_template("musteriler.html", mesajlar=acik, biten=depo.mesajlar(False),
+                               kimlik={s["no"]: s["id"] for s in depo.listele()})
+
+    @app.post("/musteriler/<int:kimlik>/bitti")
+    def mesaj_bitti(kimlik: int) -> Any:
+        depo.mesaj_kapat(kimlik, g.kullanici["ad"])
+        flash("Mesaj kapandı.", "iyi")
+        return redirect(url_for("musteriler"))
+
+    # --- Ofise sor ---
+
+    @app.route("/sor", methods=["GET", "POST"])
+    def sor() -> Any:
+        soru, sonuc = request.form.get("soru", "").strip()[:500], None
+        parcalar = [p for b in depo.belgeler() for p in bol(b["metin"], b["ad"])]
+        if soru and parcalar:
+            yazan = soru_cevap.ClaudeYazari(anahtar=anahtar()) if anahtar() else None
+            sonuc = soru_cevap.Asistan(Arama(parcalar), yazan).sor(soru)
+        return render_template("sor.html", soru=soru, sonuc=sonuc, belgeler=depo.belgeler())
+
+    @app.post("/sor/belge")
+    def belge_yukle() -> Any:
+        for d in [d for d in request.files.getlist("dosya") if d.filename]:
+            ad, icerik = Path(d.filename or "").stem, d.read()
+            try:
+                if (d.filename or "").lower().endswith(".pdf"):
+                    from pypdf import PdfReader
+
+                    metin = "\n".join(s.extract_text() for s in PdfReader(io.BytesIO(icerik)).pages)
+                else:
+                    metin = icerik.decode("utf-8-sig")
+                depo.belge_ekle(ad, metin, g.kullanici["ad"])
+                flash(f"{ad} eklendi.", "iyi")
+            except DepoHatasi as e:
+                flash(f"{e}. Taranmış PDF okunmaz.", "hata")
+            except Exception:  # noqa: BLE001  pypdf bozuk dosyada çok farklı hatalar verir
+                flash(f"{ad} okunamadı. PDF, .txt ya da .md dosyası gerekiyor.", "hata")
+        return redirect(url_for("sor"))
+
+    @app.post("/sor/belge/sil")
+    @yonetici_ister
+    def belge_sil() -> Any:
+        depo.belge_sil(request.form.get("ad", ""))
+        return redirect(url_for("sor"))
+
+    # --- Komutlar ---
+
+    @app.route("/komutlar", methods=["GET", "POST"])
+    def komutlar() -> Any:
+        if request.method == "GET":
+            return render_template("komutlar.html", komutlar=depo.komutlar(), olcum=depo.olcumler(),
+                                   secili=vt.ayar("komut", "v3"), hazir={"v1", "v2", "v3"})
+        if g.kullanici["rol"] != "yonetici":
+            return render_template("hata.html", metin="Komutları yalnızca yönetici değiştirebilir."), 403
+        islem, ad = request.form.get("islem", ""), request.form.get("ad", "")
+        try:
+            if islem == "ekle":
+                yeni = depo.komut_ekle(request.form.get("metin", ""), g.kullanici["ad"])
+                flash(f"{yeni} eklendi. Seçmeden önce ölç.", "iyi")
+            elif ad not in depo.komutlar():
+                raise KayitYok(ad)
+            elif islem == "sec":
+                vt.ayar_yaz("komut", ad)
+                flash(f"Bundan sonra ilanları {ad} yazacak.", "iyi")
+            elif islem == "olc":
+                if not (anahtar() or yazar):
+                    raise DepoHatasi("Ölçmek için Yönetim sayfasından Claude anahtarı gir")
+                evler = [s["ev"] for s in depo.listele()][:TOPLU]
+                depo.olcum_yaz(ad, [[str(x) for x in denetle(yazici(ad).yaz(e), e)] for e in evler])
+        except (DepoHatasi, YazimHatasi) as e:
+            flash(str(e), "hata")
+        return redirect(url_for("komutlar"))
 
     @app.route("/yonetim", methods=["GET", "POST"])
     @yonetici_ister

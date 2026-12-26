@@ -14,8 +14,9 @@ from datetime import datetime
 from typing import Any
 
 from .denetci import Ev, denetle, duzelt, kucult
+from .musteri import Istek, eslestir
 from .vt import KayitYok, Vt
-from .yazar import Yazar, hazirla
+from .yazar import ISTEMLER, Yazar, hazirla
 
 SEMA = """
 CREATE TABLE IF NOT EXISTS ev (
@@ -23,6 +24,12 @@ CREATE TABLE IF NOT EXISTS ev (
   metin TEXT DEFAULT '', durum TEXT DEFAULT 'yok', onaylayan TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS gecmis (
   id INTEGER PRIMARY KEY, ev_id INTEGER REFERENCES ev(id), zaman TEXT, kim TEXT, olay TEXT);
+CREATE TABLE IF NOT EXISTS mesaj (
+  id INTEGER PRIMARY KEY, zaman TEXT, kimden TEXT, metin TEXT, istek TEXT, yerler TEXT, cevaplayan TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS komut (ad TEXT PRIMARY KEY, metin TEXT, ekleyen TEXT, zaman TEXT);
+CREATE TABLE IF NOT EXISTS olcum (
+  id INTEGER PRIMARY KEY, komut TEXT, temiz INTEGER, toplam INTEGER, zaman TEXT, sorunlar TEXT);
+CREATE TABLE IF NOT EXISTS ofis_belgesi (ad TEXT PRIMARY KEY, metin TEXT, ekleyen TEXT, zaman TEXT);
 """
 
 
@@ -109,7 +116,76 @@ class Depo:
 
     def _gecmis(self, kimlik: int | None, kim: str, olay: str) -> None:
         self.vt.db.execute("INSERT INTO gecmis (ev_id, zaman, kim, olay) VALUES (?,?,?,?)",
-                           (kimlik, datetime.now().strftime("%d.%m.%Y %H:%M"), kim, olay))
+                           (kimlik, simdi(), kim, olay))
+
+    # --- Müşteri mesajları ---
+
+    def mesaj_ekle(self, kimden: str, metin: str, istek: Istek, yerler: list[tuple[int, int]]) -> int:
+        if not metin.strip():
+            raise DepoHatasi("Mesaj boş")
+        with self.vt.db as db:
+            deger = (simdi(), kimden.strip() or "Müşteri", metin, istek.model_dump_json(), json.dumps(yerler))
+            r = db.execute("INSERT INTO mesaj (zaman, kimden, metin, istek, yerler) VALUES (?,?,?,?,?)", deger)
+            return r.lastrowid or 0
+
+    def mesajlar(self, acik: bool = True) -> list[dict[str, Any]]:
+        sonuc = []
+        evler = [s["ev"] for s in self.listele()]
+        for r in self.vt.db.execute("SELECT * FROM mesaj WHERE (cevaplayan = '') = ? ORDER BY id", (acik,)):
+            istek = Istek.model_validate_json(r["istek"])
+            sonuc.append({**dict(r), "istek": istek, "yerler": json.loads(r["yerler"]),
+                          "uyumlar": eslestir(istek, evler) if istek.niyet in ("arama", "randevu") else []})
+        return sonuc
+
+    def mesaj_kapat(self, kimlik: int, kim: str) -> None:
+        with self.vt.db as db:
+            if not db.execute("UPDATE mesaj SET cevaplayan = ? WHERE id = ?", (kim, kimlik)).rowcount:
+                raise KayitYok(kimlik)
+
+    # --- Komutlar: ilanı yazdıran metinler ve ölçümleri ---
+
+    def komutlar(self) -> dict[str, str]:
+        hazir = {y.stem: y.read_text(encoding="utf-8") for y in sorted(ISTEMLER.glob("v*.md"))}
+        return hazir | {r["ad"]: r["metin"] for r in self.vt.db.execute("SELECT * FROM komut ORDER BY rowid")}
+
+    def komut_ekle(self, metin: str, kim: str) -> str:
+        if len(metin.split()) < 10:
+            raise DepoHatasi("Komut çok kısa. Ne yazılacağını ve neyin yasak olduğunu anlat")
+        ad = f"v{len(self.komutlar()) + 1}"
+        with self.vt.db as db:
+            db.execute("INSERT INTO komut VALUES (?,?,?,?)", (ad, metin.strip(), kim, simdi()))
+        return ad
+
+    def olcum_yaz(self, komut: str, sonuc: list[list[str]]) -> None:
+        """sonuc: her ilanda bulunan sorunlar. Boş liste temiz ilandır."""
+        with self.vt.db as db:
+            db.execute("INSERT INTO olcum (komut, temiz, toplam, zaman, sorunlar) VALUES (?,?,?,?,?)", (
+                komut, sum(not x for x in sonuc), len(sonuc), simdi(),
+                json.dumps([m for x in sonuc for m in x][:6], ensure_ascii=False)))
+
+    def olcumler(self) -> dict[str, dict[str, Any]]:
+        """Her komutun en son ölçümü."""
+        return {r["komut"]: {**dict(r), "sorunlar": json.loads(r["sorunlar"])}
+                for r in self.vt.db.execute("SELECT * FROM olcum ORDER BY id")}
+
+    # --- Ofis belgeleri ---
+
+    def belge_ekle(self, ad: str, metin: str, kim: str) -> None:
+        if not metin.strip():
+            raise DepoHatasi(f"{ad} boş")
+        with self.vt.db as db:
+            db.execute("INSERT OR REPLACE INTO ofis_belgesi VALUES (?,?,?,?)", (ad, metin, kim, simdi()))
+
+    def belge_sil(self, ad: str) -> None:
+        with self.vt.db as db:
+            db.execute("DELETE FROM ofis_belgesi WHERE ad = ?", (ad,))
+
+    def belgeler(self) -> list[Any]:
+        return self.vt.db.execute("SELECT * FROM ofis_belgesi ORDER BY ad").fetchall()
+
+
+def simdi() -> str:
+    return datetime.now().strftime("%d.%m.%Y %H:%M")
 
 
 def _satir(r: Any) -> dict[str, Any]:

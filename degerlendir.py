@@ -1,18 +1,22 @@
-"""İki ayrı ölçüm.
+"""Üç ayrı ölçüm.
 
 python degerlendir.py                    denetçiyi ölçer: doğru metne bilerek hata eklenir, yakalıyor mu?
+                                         müşteri mesajını kurallar ne kadar doğru anlıyor?
 python degerlendir.py --istem v1 v2      iki prompt'u Claude ile karşılaştırır (API anahtarı ve ücret gerekir)
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from collections.abc import Callable
 from math import comb
+from pathlib import Path
 
 from ilan_yazari import ClaudeYazari, Ev, SablonYazari, denetle, portfoy
 from ilan_yazari.denetci import OZELLIK_ADI
+from ilan_yazari.musteri import kurallarla_anla
 
 # Şablondan farklı kurulmuş, doğru bilgi içeren metinler: boş alarm burada ortaya çıkar.
 SERBEST: list[Callable[[Ev], str]] = [
@@ -56,6 +60,22 @@ def denetci_olc() -> tuple[dict[str, tuple[int, int]], int, int]:
     return sonuc, bos_alarm, len(metinler)
 
 
+def mesaj_olc() -> tuple[dict[str, tuple[int, int]], list[str]]:
+    """Elle yazılmış mesajlarda alan alan doğruluk ve yanlışların listesi."""
+    ornekler = json.loads((Path(__file__).parent / "veri" / "mesaj_sinama.json").read_text(encoding="utf-8"))
+    dogru: dict[str, list[bool]] = {}
+    yanlis = []
+    for o in ornekler:
+        istek = kurallarla_anla(o["metin"])[0]
+        for alan in ("niyet", "islem", "ilceler", "oda", "butce", "ilan_no"):
+            beklenen = o.get(alan, type(getattr(istek, alan))())
+            tamam = getattr(istek, alan) == beklenen
+            dogru.setdefault(alan, []).append(tamam)
+            if not tamam:
+                yanlis.append(f"{alan}: {getattr(istek, alan) or 'boş'}, doğrusu {beklenen or 'boş'} | {o['metin']}")
+    return {a: (sum(d), len(d)) for a, d in dogru.items()}, yanlis
+
+
 def isaret_testi(a: list[bool], b: list[bool]) -> float:
     """Aynı evlerde iki prompt'un farkı şans eseri olabilir mi? (iki yönlü McNemar kesin testi)"""
     yalniz_a = sum(x and not y for x, y in zip(a, b, strict=True))
@@ -86,3 +106,8 @@ if __name__ == "__main__":
         for ad, (yakalanan, n) in sonuc.items():
             print(f"{ad:<24}{yakalanan:>3}/{n}")
         print(f"{'doğru metinde boş alarm':<24}{bos:>3}/{toplam}")
+        alanlar, yanlis = mesaj_olc()
+        print("\nmüşteri mesajı, doğru anlaşılan")
+        for ad, (d, n) in alanlar.items():
+            print(f"{ad:<24}{d:>3}/{n}")
+        print(*yanlis, sep="\n")

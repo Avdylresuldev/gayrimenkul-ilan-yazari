@@ -6,4 +6,4 @@ from ilan_yazari.calistir import baslat
 from ilan_yazari.web import uygulama
 
 if __name__ == "__main__":
-    baslat("İlan Yazarı", 5003, uygulama)
+    baslat("Emlak Asistanı", 5003, uygulama)

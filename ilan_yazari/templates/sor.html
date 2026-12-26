@@ -1,0 +1,13 @@
+{% extends "taban.html" %}
+{% block baslik %}Ofise sor{% endblock %}
+{% block icerik %}
+<h1 style="margin-bottom:20px">Ofis kurallarını sor</h1>
+<form method="post" class="soru"><input name="soru" required maxlength="500" aria-label="Sorun" value="{{ soru }}" placeholder="Hizmet bedelinde ne kadar indirim yapabilirim?"><button>Sor</button></form>
+<form method="post" class="ornekler">{% for q in ('Hizmet bedelinde ne kadar indirim yapabilirim?', 'Pazar günü ev gösterebilir miyim?', 'Kredi çıkmazsa kapora geri verilir mi?', 'Ofisin otoparkı var mı?') %}<button name="soru" value="{{ q }}">{{ q }}</button>{% endfor %}</form>
+{% if sonuc %}<article class="cevap"><h2>{{ soru }}</h2><p{% if not sonuc.bulundu %} class="hata-yazi"{% endif %} style="font-size:18px">{{ sonuc.metin }}</p>
+  {% for k in sonuc.kaynaklar %}<div class="kaynak"><b>{{ k.belge }}, {{ k.bolum }}</b><p>{{ k.metin }}</p></div>{% endfor %}</article>
+{% elif not belgeler %}<p class="sayfa">Önce ofis belgelerini ekle: hizmet bedeli kuralları, yer gösterme, kapora, sözleşme şartları.</p>{% endif %}
+<div class="iki"><div class="sayfa"><h2>Cevabın geldiği belgeler</h2><table class="tablo" style="margin-top:8px">{% for b in belgeler %}<tr><td>{{ b.ad }}</td><td class="kucuk">{{ b.ekleyen }}, {{ b.zaman }}</td><td class="sayi">{% if kullanici.rol == 'yonetici' %}<form method="post" action="{{ url_for('belge_sil') }}"><button name="ad" value="{{ b.ad }}" class="acik">Kaldır</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+  <form class="sayfa" method="post" action="{{ url_for('belge_yukle') }}" enctype="multipart/form-data"><h2>Belge ekle</h2><p class="kucuk" style="margin:10px 0">PDF, .txt ya da .md. Aynı adlı belge yenisiyle değişir.</p><input type="file" name="dosya" accept=".pdf,.txt,.md" multiple required><button style="margin-top:14px">Ekle</button></form></div>
+<p class="kucuk">Cevap yalnızca bu belgelerden gelir ve kaynağı altında yazar. Belgede olmayan soruya cevap uydurulmaz.</p>
+{% endblock %}

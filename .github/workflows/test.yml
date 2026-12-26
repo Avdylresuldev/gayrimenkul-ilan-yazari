@@ -93,7 +93,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt pyinstaller
       - run: >
-          pyinstaller --onefile --name IlanYazari --icon docs/simge.ico --paths .
+          pyinstaller --onefile --name EmlakAsistani --icon docs/simge.ico --paths .
           --add-data "ilan_yazari/templates;ilan_yazari/templates"
           --add-data "ilan_yazari/static;ilan_yazari/static"
           --add-data "veri;veri"
@@ -101,7 +101,7 @@ jobs:
           ilan_yazari/__main__.py
       - name: Tek dosyayı dene
         run: |
-          ./dist/IlanYazari.exe > exe.log 2>&1 &
+          ./dist/EmlakAsistani.exe > exe.log 2>&1 &
           python tests/kurulum_dene.py
       - run: cat exe.log
         if: always()
@@ -111,5 +111,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           surum="v$(python -c 'import re; print(re.search(r"__version__ = .([\d.]+)", open("ilan_yazari/__init__.py", encoding="utf-8").read())[1])')"
-          gh release view "$surum" || gh release create "$surum" --target "$GITHUB_SHA" --title "İlan Yazarı ${surum#v}" --notes "Windows: IlanYazari.exe dosyasını indir, çift tıkla."
-          gh release upload "$surum" dist/IlanYazari.exe --clobber
+          gh release view "$surum" || gh release create "$surum" --target "$GITHUB_SHA" --title "Emlak Asistanı ${surum#v}" --notes "Windows: EmlakAsistani.exe dosyasını indir, çift tıkla."
+          gh release upload "$surum" dist/EmlakAsistani.exe --clobber

@@ -14,11 +14,11 @@
 {% endif %}
 {% if isler %}<div class="isler">{% for i in isler %}
 <details class="is"{% if loop.first %} open{% endif %}>
-  <summary><span class="konu">{% if i.ev %}{{ i.ev.ev.ilce }}, {{ i.ev.ev.oda or i.ev.ev.tur }}{% else %}Yeni evler{% endif %}</span><span class="baslik">{{ i.baslik }}</span><span class="yap">{{ i.yap }}</span></summary>
+  <summary><span class="konu">{% if i.ev %}{{ i.ev.ev.ilce }}, {{ i.ev.ev.oda or i.ev.ev.tur }}{% elif i.mesaj %}{{ i.mesaj.kimden }}{% else %}Yeni evler{% endif %}</span><span class="baslik">{{ i.baslik }}</span><span class="yap">{{ i.yap }}</span></summary>
   <div class="ic"><p class="neden">{{ i.neden }}</p>
     {% if i.ev and i.ev.sorunlar %}<ul class="yanlislar" style="padding:0">{% for s in i.ev.sorunlar[:5] %}<li><b>{{ s }}</b></li>{% endfor %}{% if i.ev.sorunlar | length > 5 %}<li>ve {{ i.ev.sorunlar | length - 5 }} tane daha</li>{% endif %}</ul>
-    {% elif i.ev %}<p>{{ i.ev.metin }}</p>{% endif %}
+    {% elif i.ev %}<p>{{ i.ev.metin }}</p>{% elif i.mesaj %}<p class="alinti">{{ i.mesaj.metin }}</p>{% endif %}
     <div><h3>Ne yapmalı?</h3><ol class="adimlar">{% for a in i.adimlar %}<li>{{ a }}</li>{% endfor %}</ol>
-      <div class="dugmeler">{% if i.ev %}<a class="dugme" href="{{ url_for('ev', kimlik=i.ev.id) }}">İlanı aç</a>{% else %}<form action="{{ url_for('toplu') }}" method="post"><button>İlanları yazdır</button></form>{% endif %}</div></div></div>
+      <div class="dugmeler">{% if i.ev %}<a class="dugme" href="{{ url_for('ev', kimlik=i.ev.id) }}">İlanı aç</a>{% elif i.mesaj %}<a class="dugme" href="{{ url_for('musteriler') }}#m{{ i.mesaj.id }}">Hazır cevabı gör</a>{% else %}<form action="{{ url_for('toplu') }}" method="post"><button>İlanları yazdır</button></form>{% endif %}</div></div></div>
 </details>{% endfor %}</div>{% endif %}
 {% endblock %}

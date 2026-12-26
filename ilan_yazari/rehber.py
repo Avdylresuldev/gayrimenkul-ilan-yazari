@@ -9,11 +9,28 @@ from typing import Any
 @dataclass(frozen=True)
 class Is:
     oncelik: int
-    ev: dict[str, Any] | None  # None: birden çok evi ilgilendiren iş
+    ev: dict[str, Any] | None  # None: birden çok evi ya da bir müşteriyi ilgilendiren iş
     baslik: str
     yap: str
     neden: str
     adimlar: list[str]
+    mesaj: dict[str, Any] | None = None
+
+
+def mesaj_isleri(mesajlar: list[dict[str, Any]]) -> list[Is]:
+    sonuc = []
+    for m in mesajlar:
+        tam = sum(not u.uymayan for u in m["uyumlar"])
+        baslik, yap, neden = {
+            "sikayet": ("Müşteri şikâyet ediyor", "Bugün ara", "Bekleyen müşteri başka ofise gider."),
+            "ilan": ("Müşteri ilanı soruyor", "Hazır cevabı gönder", "Cevap evin güncel fiyatıyla hazırlandı."),
+            "randevu": ("Müşteri evi görmek istiyor", "Gün ve saat öner", "Bu müşteri karara yakındır."),
+            "arama": (f"Müşteri ev arıyor, {tam} ev uyuyor" if tam else "Müşteri ev arıyor, tam uyan yok",
+                      "Hazır cevabı gönder", "Uygunluk evlerin kayıtlı bilgisiyle kontrol edildi."),
+        }.get(m["istek"].niyet, ("Müşteri mesajı cevap bekliyor", "Oku ve cevapla", "Program isteği anlayamadı."))
+        sonuc.append(Is(0 if m["istek"].niyet == "sikayet" else 2, None, baslik, yap, neden,
+                        ["Mesajı ve hazır cevabı oku.", "Cevabı kopyalayıp müşteriye gönder.", "“Cevaplandı” de."], m))
+    return sonuc
 
 
 def isler(evler: list[dict[str, Any]]) -> list[Is]:

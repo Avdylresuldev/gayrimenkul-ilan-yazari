@@ -1,0 +1,22 @@
+[
+ {"metin": "Merhaba, Ataşehir'de 2+1 satılık arıyoruz, bütçe 9 milyon.", "niyet": "arama", "islem": "satılık", "ilceler": ["Ataşehir"], "oda": "2+1", "butce": 9000000},
+ {"metin": "kadıköyde kiralık ev lazım acil, 45 bin tl ye kadar", "niyet": "arama", "islem": "kiralık", "ilceler": ["Kadıköy"], "butce": 45000},
+ {"metin": "PRT-305 satıldı mı?", "niyet": "ilan", "ilan_no": "PRT-305"},
+ {"metin": "prt-301 deki daireyi yarın görebilir miyiz?", "niyet": "randevu", "ilan_no": "PRT-301"},
+ {"metin": "Üç gündür mesaj atıyorum, kimse aramadı. Yazık.", "niyet": "sikayet"},
+ {"metin": "Sarıyer veya Beşiktaş tarafında deniz manzaralı, 25.000.000 TL altı bir yer bakıyorum.", "niyet": "arama", "ilceler": ["Beşiktaş", "Sarıyer"], "butce": 25000000},
+ {"metin": "Villa satın almak istiyoruz, bahçeli ve havuzlu olsun.", "niyet": "arama", "islem": "satılık"},
+ {"metin": "Evimi satmak istiyorum, değerleme yapıyor musunuz?", "niyet": "diger"},
+ {"metin": "Çalışma saatleriniz nedir?", "niyet": "diger"},
+ {"metin": "Hafta sonu Bakırköy'deki 4+1 daireyi gezmek istiyoruz.", "niyet": "randevu", "ilceler": ["Bakırköy"], "oda": "4+1"},
+ {"metin": "Danışmanınız randevuya gelmedi, bir saat bekledik. Şikâyetçiyim.", "niyet": "sikayet"},
+ {"metin": "1,5+1 kiralık var mı Şişli'de? Aylık 38.000 TL verebilirim.", "niyet": "arama", "islem": "kiralık", "ilceler": ["Şişli"], "oda": "1.5+1", "butce": 38000},
+ {"metin": "İzmit'te arsa bakıyoruz, 4,5 milyon civarı.", "niyet": "arama", "ilceler": ["İzmit"], "butce": 4500000},
+ {"metin": "Beylikdüzü'nde site içinde 3 oda 1 salon ev arıyorum.", "niyet": "arama", "ilceler": ["Beylikdüzü"], "oda": "3+1"},
+ {"metin": "On iki milyona kadar Maltepe'de daire bakıyorum.", "niyet": "arama", "ilceler": ["Maltepe"], "butce": 12000000},
+ {"metin": "PRT-302 için pazarlık payı var mı?", "niyet": "ilan", "ilan_no": "PRT-302"},
+ {"metin": "Asansörlü, kapalı otoparklı, 3+1, Üsküdar. Kira olacak.", "niyet": "arama", "islem": "kiralık", "ilceler": ["Üsküdar"], "oda": "3+1"},
+ {"metin": "Ne zaman yer gösterme yapabilirsiniz, Tuzla'daki ev için?", "niyet": "randevu", "ilceler": ["Tuzla"]},
+ {"metin": "İlanda gördüğüm ev çok güzel, fiyatı düşer mi?", "niyet": "diger"},
+ {"metin": "Merhaba kiraya verilecek dairem var, komisyonunuz ne kadar?", "niyet": "diger"}
+]

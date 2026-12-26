@@ -1,0 +1,13 @@
+{% extends "taban.html" %}
+{% block baslik %}Müşteriler{% endblock %}
+{% block icerik %}
+<div class="acilis"><div><h1>{{ mesajlar | length }} mesaj cevap bekliyor</h1><p>Program isteği okur, uygun evleri bulur, cevabı hazırlar. Göndermek senin.</p></div></div>
+<details class="sayfa"{% if not mesajlar %} open{% endif %}><summary>Yeni mesaj yapıştır</summary><form method="post" class="alanlar" style="margin-top:14px"><label>Kimden <input name="kimden" maxlength="80"></label><label>Mesaj <textarea name="metin" required maxlength="4000"></textarea></label><div><button>Oku ve cevap hazırla</button></div></form></details>
+{% for m in mesajlar %}<article class="musteri" id="m{{ m.id }}"><div class="bas"><h2>{{ m.kimden }}</h2><span class="kucuk">{{ NIYET[m.istek.niyet] }}, {{ m.zaman }}</span></div>
+  <p class="mesaj-metni">{% for p, anlasildi in m.parcalar %}{% if anlasildi %}<mark>{{ p }}</mark>{% else %}{{ p }}{% endif %}{% endfor %}</p>
+  <div class="govde"><div><h3>{{ 'Uygun evler' if m.uyumlar else 'Ne istiyor?' }}</h3>
+    {% for u in m.uyumlar %}<div class="uyum"><a href="{{ url_for('ev', kimlik=kimlik[u.ev.no]) }}"><b>{{ u.ev.no }}</b></a>, {{ u.ev.ilce }} {{ u.ev.oda }}, {{ u.ev.fiyat | tl }}<ul>{% for x in u.uyan %}<li>{{ x }}</li>{% endfor %}{% for x in u.uymayan %}<li class="yok">{{ x }}</li>{% endfor %}</ul></div>
+    {% else %}<dl class="bilgi" style="margin-top:10px"><dt>İstek</dt><dd>{{ NIYET[m.istek.niyet] }}</dd>{% if m.istek.ilan_no %}<dt>İlan</dt><dd>{{ m.istek.ilan_no }}</dd>{% endif %}{% if m.istek.ilceler %}<dt>Yer</dt><dd>{{ m.istek.ilceler | join(', ') }}</dd>{% endif %}{% if m.istek.oda %}<dt>Oda</dt><dd>{{ m.istek.oda }}</dd>{% endif %}{% if m.istek.islem %}<dt>Tür</dt><dd>{{ m.istek.islem }}</dd>{% endif %}{% if m.istek.butce and not m.istek.ilan_no %}<dt>Bütçe</dt><dd>{{ m.istek.butce | tl }}</dd>{% endif %}</dl>{% endfor %}</div>
+  <div class="hazir mesaj" style="border:0;padding:0;grid-column:auto"><h3>Hazır cevap</h3><pre>{{ m.cevap }}</pre><div class="dugmeler"><button type="button" data-kopyala>Cevabı kopyala</button><form method="post" action="{{ url_for('mesaj_bitti', kimlik=m.id) }}"><button class="acik">Cevaplandı</button></form></div></div></div></article>{% endfor %}
+{% if biten %}<details class="sayfa"><summary>Cevaplananlar, {{ biten | length }}</summary><ul style="margin-top:12px">{% for m in biten %}<li>{{ m.kimden }}: {{ NIYET[m.istek.niyet] }}, cevaplayan {{ m.cevaplayan }}</li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

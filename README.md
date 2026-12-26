@@ -1,8 +1,8 @@
-# İlan Yazarı
+# Emlak Asistanı
 
-Emlak ofisinin ev listesinden ilan yazar ve metni evin bilgileriyle karşılaştırır. **Yanlış yazılan yeri metnin içinde kırmızıyla çizer, doğrusunu tek tuşla yazar.** Fiyat değişince yayındaki ilanın artık yanlış olduğunu da söyler.
+Emlak ofisi için üç iş yapar: ilanı yazar ve yanlışını yakalar, müşteri mesajını okuyup uygun evi bulur, ofis kurallarıyla ilgili soruyu kaynağıyla cevaplar. **Yanlış yazılan yeri metnin içinde kırmızıyla çizer, doğrusunu tek tuşla yazar.** Fiyat değişince yayındaki ilanın artık yanlış olduğunu da söyler.
 
-*Writes property listings from an Excel sheet, strikes out every wrong claim in red and fixes it with one click. When a price changes, it tells you which live listing is now wrong. Runs on your own computer.*
+*For a real estate office: writes listings and strikes out every wrong claim in red, reads customer messages and matches them to homes, answers office questions with the source shown. Prompts are versioned and measured. Runs on your own computer.*
 
 ![İlan sayfası](docs/ilan.png)
 
@@ -10,7 +10,7 @@ Emlak ofisinin ev listesinden ilan yazar ve metni evin bilgileriyle karşılaşt
 
 **Windows, hiçbir şey kurmadan:**
 
-1. [IlanYazari.exe dosyasını indir](https://github.com/Avdylresuldev/gayrimenkul-ilan-yazari/releases/latest/download/IlanYazari.exe).
+1. [EmlakAsistani.exe dosyasını indir](https://github.com/Avdylresuldev/gayrimenkul-ilan-yazari/releases/latest/download/EmlakAsistani.exe).
 2. Çift tıkla. Windows uyarı verirse **Ek bilgi**, sonra **Yine de çalıştır** de. Uyarı, dosyanın ücretli bir imzası olmadığı için çıkar.
 3. Siyah pencerede **1** yazıp Enter'a bas. Tarayıcı kendiliğinden açılır.
 
@@ -31,8 +31,12 @@ Windows'ta kaynak koddan çalıştırmak istersen `baslat.bat` dosyasına çift 
 3. **Düzelebilenlerin hepsini düzelt** düğmesine bas. Oda, kat, metro ve baskı dili düzelir. Havuz kalır: evde var mı yok mu, ona sen karar verirsin.
 4. Havuzlu cümleyi alttaki kutudan sil, **Kaydet ve kontrol et** de. Metni oku, kutuyu işaretle, onayla.
 5. Onaylanan ilanı kopyala, ilan sitesine yapıştır.
+6. **Müşteriler** sayfasında Elif Örnek'in mesajına bak. Anlaşılan yerler sarı, uyan ev altında, cevap hazır. Murat eski fiyatı yazmış, cevapta güncel fiyat var.
+7. **Ofise sor** sayfasında "Pazar günü ev gösterebilir miyim?" diye sor. Cevabın geldiği belge altında yazar. Belgede olmayanı sorarsan uydurmaz.
 
-![Ana sayfa](docs/bugun.png)
+| Müşteri mesajı | Ofise sor |
+| --- | --- |
+| ![Müşteriler](docs/musteriler.png) | ![Ofise sor](docs/sor.png) |
 
 ## Kendi ofisinde kullan
 
@@ -41,7 +45,9 @@ Windows'ta kaynak koddan çalıştırmak istersen `baslat.bat` dosyasına çift 
 3. **İlanları yazdır** de, her birini oku ve onayla.
 4. Fiyat değişince Excel'i güncelleyip yeniden bırak. Onaylı ilanlardan yanlış kalanlar ana sayfaya düşer.
 
-İlanları hazır şablon yazar: doğru ama sıradan. Daha akıcı metin için **Yönetim** sayfasından Claude anahtarı girilir; o zaman evin bilgileri Anthropic'e gönderilir. Kayıtlar senin bilgisayarında durur.
+5. Müşteriden gelen mesajı **Müşteriler** sayfasına yapıştır, ofis kurallarını **Ofise sor** sayfasına PDF ya da yazı dosyası olarak ekle.
+
+İlanları hazır şablon yazar: doğru ama sıradan. Daha akıcı metin için **Yönetim** sayfasından Claude anahtarı girilir; o zaman evin bilgileri, müşteri mesajı ve sorulan belge bölümü Anthropic'e gönderilir. Mesajdaki kimlik no, telefon, IBAN, e-posta ve plaka önce gizlenir, **kişi adları gizlenmez**. Kayıtlar senin bilgisayarında durur.
 
 **Ofisteki herkes için** bir sunucuya Docker ile kurulur:
 
@@ -62,10 +68,20 @@ flowchart LR
   F -- ev bilgisi değişti --> C
 ```
 
+```mermaid
+flowchart LR
+  A[Müşteri mesajı] --> B[Kurallar ya da Claude<br>isteği çıkarır] --> C[Kod evlerle<br>eşleştirir] --> D[Hazır cevap,<br>insan gönderir]
+  E[Ofis sorusu] --> F{Belgede<br>var mı?} -- var --> G[Cevap ve kaynağı]
+  F -- yok --> H[Broker'a sor]
+```
+
 | Dosya | Görevi |
 | --- | --- |
 | `denetci.py` | Metindeki her sayıyı ve özelliği evin bilgisiyle karşılaştırır |
 | `yazar.py`, `istemler/` | Şablon ya da Claude ile yazar, yanlış varsa Claude'a geri gönderir |
+| `musteri.py` | Müşteri isteğini anlar, evlerle eşleştirir, cevabı hazırlar |
+| `arama.py`, `cevap.py` | Ofis belgelerinde arar, kaynağıyla cevaplar |
+| `maskeleme.py` | Kişisel bilgiyi Claude'a gitmeden gizler |
 | `aktar.py` | Excel ve CSV |
 | `rehber.py` | Yapılacak işler |
 | `depo.py`, `vt.py` | Evler, ilanlar, onaylar, geçmiş |
@@ -75,7 +91,9 @@ flowchart LR
 
 - **Denetçi model kullanmaz.** Modelin hatasını başka bir modele sormak yerine sayılar ve özellikler kuralla kontrol edilir. Sonuç hep aynı çıkar, ücretsizdir.
 - **Olumsuz cümle anlaşılır.** "Binada havuz bulunmuyor" uydurma sayılmaz.
-- **Prompt'lar dosyada, sürümlü.** `istemler/v1.md` ve `v2.md` aynı evlerde karşılaştırılabilir.
+- **Müşteriye giden bilgiyi model yazmaz.** Model yalnızca isteği çıkarır. Fiyat, oda ve uygunluk kayıttan gelir.
+- **Kaynaksız cevap gösterilmez.** Eşleşme zayıfsa modele hiç sorulmaz, "belgelerde yok" denir.
+- **Prompt'lar sürümlü.** Komutlar sayfasında yeni sürüm eklenir, ölçülür, sonra seçilir. Eskisi silinmez.
 - **Fark şans mı?** Karşılaştırma, iki prompt'un farkını McNemar kesin testiyle sınar. Üç evde iyi görünmek yetmez.
 - **Etik sınır kuralda.** Kazanç garantisi ve "son fırsat" gibi baskı dili reddedilir.
 
@@ -95,11 +113,21 @@ flowchart LR
 
 Sondan bir önceki satır denetçinin açık noktasıdır: yalnızca bildiği 23 özelliği arar. Bu yüzden insan okumadan ilan onaylanmaz.
 
+Müşteri mesajını kurallarla anlama, elle yazılmış 20 mesajda:
+
+| Alan | Doğru |
+| --- | --- |
+| Ne istediği, satılık mı kiralık mı, ilçe, oda, bütçe | her biri 19/20 |
+| İlan numarası | 20/20 |
+
+Mesajları kuralları yazan kişi yazdı, gerçek müşteri mesajlarında sonuç daha düşük çıkabilir. Kaçırdıkları: "3 oda 1 salon", "on iki milyon", kesme işaretsiz "kadıköyde", "Kira olacak".
+
 ## Sınırlar
 
-- Örnek evler uydurma.
+- Örnek evler, müşteriler ve **ofis kuralları uydurma**. Kendi kurallarını yüklemeden kullanma.
 - Claude ile yazma yolu sahte cevaplarla test edildi. İki prompt'un gerçek modelle karşılaştırması yapılmadı; `python degerlendir.py --istem v2 v3` bunu yapar, anahtar ve ücret gerektirir.
 - İlan sitelerine doğrudan bağlanmaz. Onaylı metin kopyalanır ya da Excel olarak indirilir.
+- WhatsApp ya da e-postaya kendisi bağlanmaz, mesaj yapıştırılır. Mesaj göndermez, cevabı kişi gönderir.
 - Fotoğraf yönetmez.
 
 ## Geliştirme

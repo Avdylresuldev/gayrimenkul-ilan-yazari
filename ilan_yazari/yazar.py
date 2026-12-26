@@ -43,7 +43,8 @@ class SablonYazari:
 
 class ClaudeYazari:
     def __init__(self, istem: str = "v3", istemci: Any = None, model: str = VARSAYILAN_MODEL,
-                 anahtar: str = ""):
+                 anahtar: str = "", metin: str = ""):
+        """metin verilirse dosyadaki komut yerine o kullanılır."""
         if istemci is None:
             import anthropic  # yalnızca gerçek model kullanılacaksa gerekir
 
@@ -52,7 +53,7 @@ class ClaudeYazari:
         else:
             self.api_hatasi = ()
         self.istemci, self.model = istemci, model
-        self.sistem = (ISTEMLER / f"{istem}.md").read_text(encoding="utf-8")
+        self.sistem = metin or (ISTEMLER / f"{istem}.md").read_text(encoding="utf-8")
 
     def yaz(self, ev: Ev, onceki: str | None = None, sorunlar: list[Any] | None = None) -> str:
         veri = json.dumps(asdict(ev), ensure_ascii=False, indent=1)
