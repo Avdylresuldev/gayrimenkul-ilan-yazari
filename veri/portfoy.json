@@ -1,0 +1,8 @@
+[
+  {"no": "PRT-301", "ilce": "Kadıköy", "tur": "daire", "oda": "3+1", "m2": 125, "kat": 4, "bina_kat": 8, "bina_yasi": 6, "fiyat": 14500000, "ozellikler": ["asansor", "otopark", "balkon"], "yakin": {"metro": 7, "sahil": 12}},
+  {"no": "PRT-302", "ilce": "Beşiktaş", "tur": "daire", "oda": "2+1", "m2": 85, "kat": 2, "bina_kat": 5, "bina_yasi": 28, "fiyat": 16750000, "ozellikler": ["balkon", "deniz_manzarasi"], "yakin": {"market": 3}},
+  {"no": "PRT-303", "ilce": "Ataşehir", "tur": "rezidans dairesi", "oda": "1+1", "m2": 68, "kat": 19, "bina_kat": 34, "bina_yasi": 2, "fiyat": 9800000, "ozellikler": ["asansor", "otopark", "havuz", "guvenlik", "esyali"], "yakin": {"metro": 5}},
+  {"no": "PRT-304", "ilce": "Çekmeköy", "tur": "villa", "oda": "5+2", "m2": 340, "kat": 1, "bina_kat": 3, "bina_yasi": 0, "fiyat": 42000000, "ozellikler": ["otopark", "balkon", "ebeveyn_banyosu", "yerden_isitma", "guvenlik"], "yakin": {"okul": 10}},
+  {"no": "PRT-305", "ilce": "Bakırköy", "tur": "daire", "oda": "4+1", "m2": 175, "kat": 6, "bina_kat": 9, "bina_yasi": 12, "fiyat": 21900000, "ozellikler": ["asansor", "balkon", "ebeveyn_banyosu"], "yakin": {"sahil": 6, "hastane": 9}},
+  {"no": "PRT-306", "ilce": "Sarıyer", "tur": "daire", "oda": "3+1", "m2": 140, "kat": 3, "bina_kat": 4, "bina_yasi": 18, "fiyat": 24500000, "ozellikler": ["otopark", "deniz_manzarasi", "guvenlik"], "yakin": {"okul": 8}}
+]

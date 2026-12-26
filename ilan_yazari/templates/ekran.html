@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>İlan yazarı</title>
+  <style>
+    :root { --murekkep:#2b1d1a; --soluk:#75625c; --cizgi:#e6dbd5; --zemin:#faf6f3; --vurgu:#a63d2a; --iyi:#2d6a3e; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--zemin); color:var(--murekkep); font:15px/1.55 "Segoe UI",system-ui,sans-serif; }
+    header { background:var(--murekkep); color:#fff; padding:14px 28px; display:flex; align-items:baseline; font-weight:600; font-size:17px; }
+    header span { margin-left:auto; font-weight:400; font-size:13px; color:#cdbab3; }
+    main { max-width:1120px; margin:0 auto; padding:24px 28px; display:grid; grid-template-columns:280px 1fr; gap:24px; }
+    nav a { display:block; padding:11px 14px; border:1px solid var(--cizgi); border-bottom:0; background:#fff; color:inherit; text-decoration:none; }
+    nav a:first-child { border-radius:8px 8px 0 0; } nav a:last-child { border-radius:0 0 8px 8px; border-bottom:1px solid var(--cizgi); }
+    nav a.secili { background:#f6e7e2; font-weight:600; } nav small { display:block; color:var(--soluk); font-weight:400; }
+    h1 { font-size:22px; margin:0 0 4px; } .alt { color:var(--soluk); margin:0 0 16px; }
+    .kutu { background:#fff; border:1px solid var(--cizgi); border-radius:8px; padding:18px; margin-bottom:16px; }
+    dl { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:0; } dt { font-size:13px; color:var(--soluk); } dd { margin:0; font-weight:600; }
+    textarea { width:100%; min-height:150px; padding:12px; border:1px solid var(--cizgi); border-radius:6px; font-family:inherit; font-size:16px; line-height:1.6; color:var(--murekkep); }
+    button { background:var(--vurgu); color:#fff; border:0; border-radius:6px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.ikinci { background:#fff; color:var(--vurgu); border:1px solid var(--vurgu); }
+    .sorun { color:var(--vurgu); } .iyi { color:var(--iyi); font-weight:600; } ul { margin:0; padding-left:18px; }
+    @media (max-width:760px) { main { grid-template-columns:1fr; } dl { grid-template-columns:1fr 1fr; } }
+  </style>
+</head>
+<body>
+<header>İlan Yazarı <span>Yazım yöntemi: {{ yontem }}</span></header>
+<main>
+  <nav>{% for e in evler %}<a href="?ev={{ e.no }}" class="{{ 'secili' if e.no == ev.no }}">{{ e.ilce }}, {{ e.oda }}<small>{{ e.m2 }} m², {{ e.fiyat | tl }}</small></a>{% endfor %}</nav>
+  <div>
+    <h1>{{ ev.ilce }}, {{ ev.oda }} {{ ev.tur }}</h1>
+    <p class="alt">{{ ev.no }}</p>
+    <div class="kutu"><dl>
+      <div><dt>Alan</dt><dd>{{ ev.m2 }} m²</dd></div><div><dt>Kat</dt><dd>{{ ev.kat }} / {{ ev.bina_kat }}</dd></div>
+      <div><dt>Bina yaşı</dt><dd>{{ ev.bina_yasi }}</dd></div><div><dt>Fiyat</dt><dd>{{ ev.fiyat | tl }}</dd></div>
+      <div style="grid-column:1/-1"><dt>Özellikler</dt><dd>{% for o in ev.ozellikler %}{{ OZELLIK[o] }}{{ ', ' if not loop.last }}{% endfor %}</dd></div>
+    </dl></div>
+    <form class="kutu" method="post">
+      <input type="hidden" name="ev" value="{{ ev.no }}">
+      <textarea name="metin" aria-label="İlan metni">{{ metin }}</textarea>
+      <button name="islem" value="denetle">Metni denetle</button>
+      <button name="islem" value="yaz" class="ikinci">Yeniden yaz</button>
+    </form>
+    <div class="kutu" role="status">
+      {% if sorunlar %}<p class="sorun" style="margin-top:0"><b>Yayınlanamaz.</b> Metin portföy verisiyle uyuşmuyor:</p>
+      <ul class="sorun">{% for s in sorunlar %}<li>{{ s }}</li>{% endfor %}</ul>
+      {% else %}<span class="iyi">Metindeki bütün bilgiler portföy verisiyle uyumlu.</span>{% endif %}
+    </div>
+  </div>
+</main>
+</body>
+</html>
