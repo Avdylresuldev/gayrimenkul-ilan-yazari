@@ -1,5 +1,9 @@
 # Emlak Asistanı
 
+https://github.com/user-attachments/assets/634875e3-70b1-4381-bfed-c895e0927e5e
+
+Bir buçuk dakikalık Türkçe tanıtım. **Video sessiz başlar, sesi hoparlör simgesinden aç.** Konuşan ses bilgisayarla üretildi, videodaki firmalar, kişiler ve kayıtlar uydurma. Video açılmazsa [buradan indir](https://github.com/Avdylresuldev/gayrimenkul-ilan-yazari/raw/main/docs/tanitim.mp4).
+
 Emlak ofisi için üç iş yapar: ilanı yazar ve yanlışını yakalar, müşteri mesajını okuyup uygun evi bulur, ofis kurallarıyla ilgili soruyu kaynağıyla cevaplar. **Yanlış yazılan yeri metnin içinde kırmızıyla çizer, doğrusunu tek tuşla yazar.** Fiyat değişince yayındaki ilanın artık yanlış olduğunu da söyler.
 
 *For a real estate office: writes listings and strikes out every wrong claim in red, reads customer messages and matches them to homes, answers office questions with the source shown. Prompts are versioned and measured. Runs on your own computer.*
