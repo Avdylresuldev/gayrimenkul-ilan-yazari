@@ -1,6 +1,6 @@
 # Emlak Asistanı
 
-https://github.com/user-attachments/assets/634875e3-70b1-4381-bfed-c895e0927e5e
+https://github.com/user-attachments/assets/c0e3c9c1-21a7-488f-a067-8923557e0e4e
 
 Bir buçuk dakikalık Türkçe tanıtım. **Video sessiz başlar, sesi hoparlör simgesinden aç.** Konuşan ses bilgisayarla üretildi, videodaki firmalar, kişiler ve kayıtlar uydurma. Video açılmazsa [buradan indir](https://github.com/Avdylresuldev/gayrimenkul-ilan-yazari/raw/main/docs/tanitim.mp4).
 
